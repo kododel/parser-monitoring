@@ -42,14 +42,15 @@ def _write_header(sheet: Worksheet, titles: list[str], widths: list[int]) -> Non
     sheet.freeze_panes = "A2"
 
 
-def _build_products_sheet(sheet: Worksheet, products: list) -> None:
-    titles = ["№", "Название", "Цена", "Валюта", "В наличии", "Рейтинг", "Первый раз", "Последний раз", "Ссылка"]
-    widths = [6, 46, 12, 9, 11, 10, 18, 18, 60]
+def _build_products_sheet(sheet: Worksheet, products: list, ranges: dict[int, dict[str, float]]) -> None:
+    titles = ["№", "Название", "Цена", "Валюта", "В наличии", "Рейтинг", "Первый раз", "Последний раз", "Ссылка", "Мин. цена", "Макс. цена"]
+    widths = [6, 46, 12, 9, 11, 10, 18, 18, 60, 12, 12]
     _write_header(sheet, titles, widths)
 
     for row_index, row in enumerate(products, start=2):
         price = row["last_price"]
         currency = row["last_currency"] or "UNKNOWN"
+        price_range = ranges.get(row["id"], {})
         values = [
             row["id"],
             row["title"],
@@ -60,19 +61,21 @@ def _build_products_sheet(sheet: Worksheet, products: list) -> None:
             to_local(row["first_seen_at"]).strftime("%d.%m.%Y %H:%M"),
             to_local(row["last_seen_at"]).strftime("%d.%m.%Y %H:%M"),
             row["url"],
+            price_range.get("min"),
+            price_range.get("max"),
         ]
         for col_index, value in enumerate(values, start=1):
             cell = sheet.cell(row=row_index, column=col_index, value=value)
             cell.border = BORDER
             cell.alignment = Alignment(
                 vertical="top",
-                horizontal="center" if col_index in (1, 3, 4, 5, 6) else "left",
+                horizontal="center" if col_index in (1, 3, 4, 5, 6, 10, 11) else "left",
             )
         if price is not None:
             sheet.cell(row=row_index, column=3).number_format = "# ##0.00"
 
     if products:
-        sheet.auto_filter.ref = f"A1:I{len(products) + 1}"
+        sheet.auto_filter.ref = f"A1:K{len(products) + 1}"
 
 
 def _build_changes_sheet(sheet: Worksheet, changes: list) -> None:
@@ -237,6 +240,7 @@ def _build_summary_sheet(sheet: Worksheet, stats: dict, products: list) -> None:
 def build_workbook(storage: Storage) -> Workbook:
     """Собирает книгу целиком. Синхронная – вызывается из потока."""
     products = storage.all_products()
+    ranges = storage.price_ranges()
     changes = storage.all_changes()
     history = storage.history()
 
@@ -244,7 +248,7 @@ def build_workbook(storage: Storage) -> Workbook:
 
     sheet = workbook.active
     sheet.title = "Товары"
-    _build_products_sheet(sheet, products)
+    _build_products_sheet(sheet, products, ranges)
 
     _build_changes_sheet(workbook.create_sheet("Изменения"), changes)
     _build_history_sheet(workbook.create_sheet("История цен"), history)

@@ -258,6 +258,21 @@ class Storage:
             )
         )
 
+    def price_ranges(self) -> dict[int, dict[str, float]]:
+        """Минимум и максимум цены по каждому товару за всю историю."""
+        rows = self._conn.execute(
+            """
+            SELECT product_id, MIN(price) AS min_price, MAX(price) AS max_price
+              FROM price_history
+             WHERE price IS NOT NULL
+             GROUP BY product_id
+            """
+        )
+        return {
+            row["product_id"]: {"min": row["min_price"], "max": row["max_price"]}
+            for row in rows
+        }
+
     def all_changes(self) -> list[sqlite3.Row]:
         return list(
             self._conn.execute(

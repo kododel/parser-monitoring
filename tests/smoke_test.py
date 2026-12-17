@@ -338,6 +338,12 @@ def test_report(tmp: Path) -> None:
     check("шапка товаров на месте", sheet.cell(row=1, column=1).value == "№")
     check("два товара в выгрузке", sheet.max_row == 3, str(sheet.max_row))
     check("цена выгружена", sheet.cell(row=2, column=3).value in (80.0, 50.0))
+    check("колонка «Мин. цена» есть", sheet.cell(row=1, column=10).value == "Мин. цена")
+    check("колонка «Макс. цена» есть", sheet.cell(row=1, column=11).value == "Макс. цена")
+    row_a = next(r for r in range(2, sheet.max_row + 1) if sheet.cell(row=r, column=2).value == "Товар А")
+    check("минимум по товару А", sheet.cell(row=row_a, column=10).value == 80.0, str(sheet.cell(row=row_a, column=10).value))
+    check("максимум по товару А", sheet.cell(row=row_a, column=11).value == 100.0, str(sheet.cell(row=row_a, column=11).value))
+
 
     changes_sheet = workbook["Изменения"]
     check("изменение выгружено", changes_sheet.max_row == 2, str(changes_sheet.max_row))
